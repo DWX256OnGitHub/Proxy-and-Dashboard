@@ -1,5 +1,6 @@
 # ========== 第一阶段：构建 Metacubexd 前端 ==========
-FROM --platform=$BUILDPLATFORM node:22-alpine AS frontend-builder
+# 前端构建跟随 Node.js LTS，避免固定旧版本导致上游 Nuxt 构建失败
+FROM --platform=$BUILDPLATFORM node:lts-alpine AS frontend-builder
 
 ARG METACUBEXD_VERSION
 ENV PNPM_HOME="/pnpm"
@@ -9,18 +10,20 @@ ENV NODE_OPTIONS="--max_old_space_size=4096"
 
 WORKDIR /build
 
-# 安装系统依赖和 pnpm
-RUN apk update && apk add --no-cache git curl python3 make g++ \
-    && npm install -g pnpm@latest \
-    && corepack enable && corepack prepare pnpm@latest --activate
+# 安装系统依赖
+RUN apk update && apk add --no-cache git curl python3 make g++
 
 # 克隆指定版本的 Metacubexd 源码
 RUN echo "正在克隆 MetaCubeX/metacubexd 版本: ${METACUBEXD_VERSION}" \
     && git clone -b ${METACUBEXD_VERSION} --depth 1 https://github.com/MetaCubeX/metacubexd.git . \
     || (echo "克隆失败，尝试使用 main 分支..." && git clone --depth 1 https://github.com/MetaCubeX/metacubexd.git .)
 
-# 安装依赖并构建静态资源
+# 使用仓库声明的 pnpm 版本安装依赖并构建静态资源（不依赖 Corepack，兼容 Node 26+）
 RUN echo "安装依赖..." \
+    && PNPM_SPEC="$(node -p 'require("./package.json").packageManager || "pnpm@latest"')" \
+    && PNPM_SPEC="${PNPM_SPEC%%+*}" \
+    && echo "使用包管理器: ${PNPM_SPEC}" \
+    && npm install -g "${PNPM_SPEC}" \
     && pnpm install --frozen-lockfile --ignore-scripts \
     && echo "构建静态资源..." \
     && pnpm generate \

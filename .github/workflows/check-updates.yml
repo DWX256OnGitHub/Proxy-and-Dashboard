@@ -5,9 +5,14 @@ on:
     - cron: '0 0 * * *'  # 每天 UTC 时间 00:00 自动执行
   workflow_dispatch:     # 允许手动触发
 
+concurrency:
+  group: update-versions
+  cancel-in-progress: false
+
 jobs:
   update:
     runs-on: ubuntu-latest
+    # 推送版本更新提交需要 contents: write；触发 Docker 构建需要 actions: write
     permissions:
       contents: write
       actions: write
@@ -15,8 +20,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          # 获取脚本文件
-          fetch-depth: 1
+          # 获取脚本文件和完整历史，便于在远端有新提交时 rebase 后推送
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+          persist-credentials: true
 
       - name: Get valid Mihomo version
         id: mihomo
@@ -164,7 +171,7 @@ jobs:
           delay=5
           until [ $n -ge $max_retries ]
           do
-            git pull --rebase && git push && break
+            git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && break
             n=$((n+1))
             echo "Push attempt $n failed, retrying in ${delay}s..."
             sleep $delay
