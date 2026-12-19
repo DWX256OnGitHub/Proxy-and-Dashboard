@@ -1,5 +1,5 @@
 # ========== 第一阶段：构建 Metacubexd 前端 ==========
-FROM --platform=$BUILDPLATFORM node:20-alpine AS frontend-builder
+FROM --platform=$BUILDPLATFORM node:22-alpine AS frontend-builder
 
 ARG METACUBEXD_VERSION
 ENV PNPM_HOME="/pnpm"
